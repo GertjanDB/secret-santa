@@ -5,13 +5,11 @@
 const ITERATIONS = 210000;
 
 export function normalizeCode(raw) {
-  const cleaned = String(raw ?? "")
+  return String(raw ?? "")
     .normalize("NFKC")
-    .toUpperCase()
-    .replace(/[^A-Z0-9]/g, "");
-  const match = cleaned.match(/^([A-Z]{3,6})([0-9]{2})$/);
-  if (match) return `${match[1]}-${match[2]}`;
-  return String(raw ?? "").normalize("NFKC").trim().toUpperCase();
+    .toLowerCase()
+    .replace(/[\s_-]+/g, "")
+    .trim();
 }
 
 function bytesToB64(bytes) {
@@ -50,7 +48,7 @@ async function deriveKey(code, giverName, salt) {
   );
 }
 
-export async function encryptKid(code, giverName, kid) {
+export async function encryptText(code, giverName, text) {
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const key = await deriveKey(code, giverName, salt);
@@ -61,7 +59,7 @@ export async function encryptKid(code, giverName, kid) {
       additionalData: new TextEncoder().encode(giverName),
     },
     key,
-    new TextEncoder().encode(kid)
+    new TextEncoder().encode(text)
   );
   return {
     salt: bytesToB64(salt),
@@ -70,7 +68,7 @@ export async function encryptKid(code, giverName, kid) {
   };
 }
 
-export async function decryptKid(code, giverName, payload) {
+export async function decryptText(code, giverName, payload) {
   const key = await deriveKey(code, giverName, b64ToBytes(payload.salt));
   const plain = await crypto.subtle.decrypt(
     {

@@ -1,9 +1,11 @@
 import { GIVERS, PAYLOADS } from "./data.js";
-import { decryptKid, normalizeCode } from "./crypto.js";
+import { decryptText, normalizeCode } from "./crypto.js";
 
 const panel = document.getElementById("panel");
 const lede = document.getElementById("lede");
 const snow = document.getElementById("snow");
+
+const SINGULAR = new Set(["opi", "omi"]);
 
 function makeSnow() {
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -52,10 +54,10 @@ function showCode(giver) {
   panel.innerHTML = `
     <button class="back" type="button">← Andere naam kiezen</button>
     <h2 class="hello">Hallo, ${escapeHtml(giver.name)}</h2>
-    <p class="hint">Je code ziet eruit zoals STER-27. Die heb je apart gekregen.</p>
+    <p class="hint">Je code is een kerstwoord. Die heb je apart gekregen.</p>
     <form id="code-form" autocomplete="off">
       <label for="code">Persoonlijke code</label>
-      <input class="field" id="code" name="code" inputmode="text" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="12" placeholder="STER-27" required>
+      <input class="field" id="code" name="code" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="24" placeholder="kerstwoord" required>
       <p class="error" id="error" role="alert"></p>
       <button class="primary" type="submit" id="submit">Onthul</button>
     </form>
@@ -78,8 +80,9 @@ function showCode(giver) {
     submit.disabled = true;
     submit.textContent = "Even geduld…";
     try {
-      const kid = await decryptKid(code, giver.name, PAYLOADS[giver.id]);
-      showReveal(giver, kid);
+      const payload = JSON.parse(await decryptText(code, giver.name, PAYLOADS[giver.id]));
+      if (!payload?.kid || !payload?.parents) throw new Error("onvolledig");
+      showReveal(giver, payload);
     } catch {
       error.textContent = "Die code klopt niet. Kijk nog eens na of je de juiste code hebt ingevoerd.";
       input.classList.add("shake");
@@ -91,7 +94,11 @@ function showCode(giver) {
   });
 }
 
-function showReveal(giver, kid) {
+function showReveal(giver, payload) {
+  const singular = SINGULAR.has(giver.id);
+  const verb = singular
+    ? `${giver.name}, jij koopt een cadeautje voor`
+    : `${giver.name}, jullie kopen een cadeautje voor`;
   lede.textContent = "Dit blijft tussen ons.";
   panel.classList.remove("panel-enter");
   void panel.offsetWidth;
@@ -105,9 +112,10 @@ function showReveal(giver, kid) {
         <rect x="29" y="20" width="6" height="36" fill="#e0c07a"/>
         <path d="M32 20c-8-10-18-6-14 2 3 5 14 6 14 6s11-1 14-6c4-8-6-12-14-2z" fill="#e0c07a"/>
       </svg>
-      <p class="kicker">${escapeHtml(giver.name)}, jij koopt een cadeautje voor</p>
-      <p class="kid">${escapeHtml(kid)}</p>
-      <p class="wish">Veel plezier met zoeken.</p>
+      <p class="kicker">${escapeHtml(verb)}</p>
+      <p class="kid">${escapeHtml(payload.kid)}</p>
+      <p class="ask">(vraag gerust aan ${escapeHtml(payload.parents)} waarmee je ${escapeHtml(payload.kid)} een plezier kan doen)</p>
+      <p class="budget">Het budget is €25.</p>
     </div>
   `;
   panel.querySelector(".back").addEventListener("click", showNames);
