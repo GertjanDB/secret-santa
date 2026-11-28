@@ -1,26 +1,71 @@
-import { GIVERS, PAYLOADS } from "./data.js?v=20261128c";
-import { decryptText, normalizeCode } from "./crypto.js?v=20261128c";
+import { GIVERS, PAYLOADS } from "./data.js?v=20261128d";
+import { decryptText, normalizeCode } from "./crypto.js?v=20261128d";
 
 const panel = document.getElementById("panel");
 const lede = document.getElementById("lede");
 const snow = document.getElementById("snow");
 
 const SINGULAR = new Set(["opi", "omi"]);
+const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
-function makeSnow() {
-  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-  const count = window.innerWidth < 500 ? 28 : 42;
+const CANDY_CANE = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 58V24c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#f6f1ea" stroke-width="12" stroke-linecap="round"/><path d="M22 58V24c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#e23b4a" stroke-width="12" stroke-linecap="round" stroke-dasharray="6 8"/></svg>`;
+const BAUBLE = `<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="28" y="6" width="8" height="10" rx="2" fill="#ffd56a"/><circle cx="32" cy="38" r="20" fill="#d62828"/><circle cx="32" cy="38" r="13" fill="none" stroke="#ffd56a" stroke-width="2.2"/><circle cx="24" cy="31" r="5" fill="#ff8a82" opacity="0.55"/></svg>`;
+
+const FALLING = [
+  { type: "svg", html: CANDY_CANE },
+  { type: "emoji", glyph: "🎄" },
+  { type: "svg", html: BAUBLE },
+  { type: "emoji", glyph: "🎅" },
+  { type: "emoji", glyph: "❄️" },
+  { type: "emoji", glyph: "🎁" },
+  { type: "emoji", glyph: "⭐" },
+  { type: "emoji", glyph: "☃️" },
+  { type: "emoji", glyph: "🧦" },
+];
+
+function makeFalling() {
+  snow.replaceChildren();
+  if (reduceMotion.matches) return;
+  const small = window.innerWidth < 500 || window.innerHeight < 700;
+  const count = small ? 10 : 16;
   for (let i = 0; i < count; i++) {
-    const flake = document.createElement("span");
-    flake.className = "flake";
-    flake.textContent = "•";
-    flake.style.left = `${Math.random() * 100}%`;
-    flake.style.fontSize = `${8 + Math.random() * 10}px`;
-    flake.style.animationDuration = `${9 + Math.random() * 14}s`;
-    flake.style.animationDelay = `${-Math.random() * 18}s`;
-    flake.style.setProperty("--drift", `${-30 + Math.random() * 60}px`);
-    flake.style.opacity = String(0.35 + Math.random() * 0.5);
-    snow.appendChild(flake);
+    const kind = FALLING[i % FALLING.length];
+    const el = document.createElement("span");
+    el.className = "fall-item";
+    el.setAttribute("aria-hidden", "true");
+    if (kind.type === "svg") el.innerHTML = kind.html;
+    else el.textContent = kind.glyph;
+    const size = 16 + Math.random() * 18;
+    el.style.setProperty("--size", `${size}px`);
+    el.style.left = `${4 + Math.random() * 88}%`;
+    el.style.setProperty("--drift", `${-48 + Math.random() * 96}px`);
+    el.style.setProperty("--rot", `${160 + Math.random() * 280}deg`);
+    el.style.setProperty("--duration", `${10 + Math.random() * 12}s`);
+    el.style.setProperty("--delay", `${-Math.random() * 16}s`);
+    el.style.opacity = String(0.78 + Math.random() * 0.22);
+    snow.appendChild(el);
+  }
+}
+
+function watchKeyboard() {
+  const viewport = window.visualViewport;
+  if (!viewport) return;
+  const update = () => {
+    const hidden = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+    document.documentElement.style.setProperty("--keyboard-inset", `${hidden}px`);
+  };
+  viewport.addEventListener("resize", update);
+  viewport.addEventListener("scroll", update);
+  update();
+}
+
+function keepSubmitVisible() {
+  const submit = document.getElementById("submit");
+  const input = document.getElementById("code");
+  if (submit) {
+    submit.scrollIntoView({ block: "end", behavior: reduceMotion.matches ? "auto" : "smooth" });
+  } else if (input) {
+    input.scrollIntoView({ block: "center", behavior: reduceMotion.matches ? "auto" : "smooth" });
   }
 }
 
@@ -34,9 +79,10 @@ function escapeHtml(value) {
 
 function showNames() {
   lede.textContent = "Kies je naam en ontdek voor welk kind jij een cadeautje koopt.";
+  panel.classList.remove("wiggle");
   panel.innerHTML = `<div class="names">${GIVERS.map(
-    (giver) =>
-      `<button class="name-btn" type="button" data-id="${escapeHtml(giver.id)}">${escapeHtml(giver.name)}</button>`
+    (giver, index) =>
+      `<button class="name-btn" type="button" data-id="${escapeHtml(giver.id)}" style="--i:${index}">${escapeHtml(giver.name)}</button>`
   ).join("")}</div>`;
   panel.querySelectorAll(".name-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -48,7 +94,7 @@ function showNames() {
 
 function showCode(giver) {
   lede.textContent = "Vul je persoonlijke code in om je kind te zien.";
-  panel.classList.remove("panel-enter");
+  panel.classList.remove("panel-enter", "wiggle");
   void panel.offsetWidth;
   panel.classList.add("panel-enter");
   panel.innerHTML = `
@@ -57,7 +103,7 @@ function showCode(giver) {
     <p class="hint">Je code is een kerstwoord. Die heb je apart gekregen.</p>
     <form id="code-form" autocomplete="off">
       <label for="code">Persoonlijke code</label>
-      <input class="field" id="code" name="code" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="24" placeholder="kerstwoord" required>
+      <input class="field" id="code" name="code" inputmode="text" autocapitalize="off" autocomplete="off" spellcheck="false" maxlength="24" enterkeyhint="go" placeholder="kerstwoord" required>
       <p class="error" id="error" role="alert"></p>
       <button class="primary" type="submit" id="submit">Onthul</button>
     </form>
@@ -67,11 +113,16 @@ function showCode(giver) {
   const input = panel.querySelector("#code");
   const error = panel.querySelector("#error");
   const submit = panel.querySelector("#submit");
-  input.focus();
+  const isCoarse = window.matchMedia("(pointer: coarse)").matches;
+  if (!isCoarse) input.focus();
+  input.addEventListener("focus", () => {
+    requestAnimationFrame(() => setTimeout(keepSubmitVisible, 150));
+  });
   form.addEventListener("submit", async (event) => {
     event.preventDefault();
     error.textContent = "";
     input.classList.remove("shake");
+    panel.classList.remove("wiggle");
     const code = normalizeCode(input.value);
     if (!code) {
       error.textContent = "Vul eerst je code in.";
@@ -85,13 +136,31 @@ function showCode(giver) {
       showReveal(giver, payload);
     } catch {
       error.textContent = "Die code klopt niet. Kijk je code nog eens na. Als je deze pagina eerder al open had, vernieuw die eerst (op een telefoon: sluit het tabblad en open de link opnieuw) en probeer het dan nog eens.";
+      void panel.offsetWidth;
       input.classList.add("shake");
+      panel.classList.add("wiggle");
       input.focus();
       input.select();
       submit.disabled = false;
       submit.textContent = "Onthul";
+      keepSubmitVisible();
     }
   });
+}
+
+function burstPieces() {
+  if (reduceMotion.matches) return "";
+  const glyphs = ["🎄", "🎅", "❄️", "🎁", "⭐", "☃️", "🧦", "✨"];
+  return glyphs.concat(glyphs).map((glyph, index) => {
+    const angle = (index / 16) * Math.PI * 2 + (index % 3) * 0.2;
+    const dist = 56 + (index % 5) * 14;
+    const tx = `${Math.cos(angle) * dist}px`;
+    const ty = `${Math.sin(angle) * dist - 20}px`;
+    const spin = `${-80 + index * 24}deg`;
+    const size = `${14 + (index % 4) * 4}px`;
+    const delay = `${(index % 6) * 30}ms`;
+    return `<i style="--tx:${tx};--ty:${ty};--spin:${spin};--size:${size};animation-delay:${delay}">${glyph}</i>`;
+  }).join("");
 }
 
 function showReveal(giver, payload) {
@@ -100,18 +169,17 @@ function showReveal(giver, payload) {
     ? `${giver.name}, jij koopt een cadeautje voor`
     : `${giver.name}, jullie kopen een cadeautje voor`;
   lede.textContent = "Dit blijft tussen ons.";
-  panel.classList.remove("panel-enter");
+  panel.classList.remove("panel-enter", "wiggle");
   void panel.offsetWidth;
   panel.classList.add("panel-enter");
   panel.innerHTML = `
     <button class="back" type="button">← Terug naar de namen</button>
     <div class="reveal">
-      <svg class="gift" viewBox="0 0 64 64" aria-hidden="true">
-        <rect x="8" y="26" width="48" height="30" rx="4" fill="#9c2f45"/>
-        <rect x="8" y="20" width="48" height="10" rx="2" fill="#b53b54"/>
-        <rect x="29" y="20" width="6" height="36" fill="#e0c07a"/>
-        <path d="M32 20c-8-10-18-6-14 2 3 5 14 6 14 6s11-1 14-6c4-8-6-12-14-2z" fill="#e0c07a"/>
-      </svg>
+      <div class="present">
+        <div class="burst" aria-hidden="true">${burstPieces()}</div>
+        <div class="present-lid"></div>
+        <div class="present-box"></div>
+      </div>
       <p class="kicker">${escapeHtml(verb)}</p>
       <p class="kid">${escapeHtml(payload.kid)}</p>
       <p class="ask">(vraag gerust aan ${escapeHtml(payload.parents)} waarmee je ${escapeHtml(payload.kid)} een plezier kan doen)</p>
@@ -121,5 +189,11 @@ function showReveal(giver, payload) {
   panel.querySelector(".back").addEventListener("click", showNames);
 }
 
-makeSnow();
+watchKeyboard();
+makeFalling();
+let resizeTimer = 0;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(makeFalling, 250);
+});
 showNames();
