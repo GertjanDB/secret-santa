@@ -1,11 +1,93 @@
-import { GIVERS, PAYLOADS } from "./data.js?v=20261128d";
-import { decryptText, normalizeCode } from "./crypto.js?v=20261128d";
+import { GIVERS, PAYLOADS } from "./data.js?v=20261128e";
+import { decryptText, normalizeCode } from "./crypto.js?v=20261128e";
 
 const panel = document.getElementById("panel");
 const lede = document.getElementById("lede");
 const snow = document.getElementById("snow");
 
 const SINGULAR = new Set(["opi", "omi"]);
+
+const LOG_URL = "";
+const LOG_QUEUE_KEY = "ss-look-queue";
+let logFlushing = false;
+
+function shortDevice() {
+  const ua = navigator.userAgent || "";
+  let device = "onbekend";
+  if (/iPhone|iPod/.test(ua)) device = "iPhone";
+  else if (/iPad/.test(ua)) device = "iPad";
+  else if (/Android/.test(ua)) device = "Android";
+  else if (/Macintosh/.test(ua)) device = "Mac";
+  else if (/Windows/.test(ua)) device = "Windows";
+  else if (/CrOS/.test(ua)) device = "Chromebook";
+  else if (/Linux/.test(ua)) device = "Linux";
+
+  let browser = "browser";
+  if (/Edg\//.test(ua)) browser = "Edge";
+  else if (/OPR\/|Opera/.test(ua)) browser = "Opera";
+  else if (/Chrome\//.test(ua) || /CriOS\//.test(ua)) browser = "Chrome";
+  else if (/Firefox\//.test(ua) || /FxiOS/.test(ua)) browser = "Firefox";
+  else if (/Safari\//.test(ua)) browser = "Safari";
+
+  return device + " · " + browser;
+}
+
+function readLogQueue() {
+  try {
+    const list = JSON.parse(localStorage.getItem(LOG_QUEUE_KEY) || "[]");
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLogQueue(list) {
+  try {
+    localStorage.setItem(LOG_QUEUE_KEY, JSON.stringify(list.slice(-50)));
+  } catch {
+    /* logging mag de site nooit blokkeren */
+  }
+}
+
+function logLook(name) {
+  if (!LOG_URL) return;
+  const entry = {
+    id: (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + "-" + Math.random(),
+    ts: Date.now(),
+    naam: name,
+    toestel: shortDevice(),
+  };
+  const list = readLogQueue();
+  list.push(entry);
+  writeLogQueue(list);
+  setTimeout(flushLooks, 0);
+}
+
+async function flushLooks() {
+  if (!LOG_URL || logFlushing) return;
+  logFlushing = true;
+  try {
+    let list = readLogQueue();
+    while (list.length) {
+      const entry = list[0];
+      await fetch(LOG_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ ts: entry.ts, naam: entry.naam, toestel: entry.toestel }),
+      });
+      list = readLogQueue().filter((item) => item.id !== entry.id);
+      writeLogQueue(list);
+    }
+  } catch {
+    /* geen netwerk: later opnieuw proberen */
+  } finally {
+    logFlushing = false;
+  }
+}
+
+if (LOG_URL) setInterval(flushLooks, 30000);
+
 const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)");
 
 const CANDY_CANE = `<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M22 58V24c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#f6f1ea" stroke-width="12" stroke-linecap="round"/><path d="M22 58V24c0-10 8-18 18-18s18 8 18 18" fill="none" stroke="#e23b4a" stroke-width="12" stroke-linecap="round" stroke-dasharray="6 8"/></svg>`;
@@ -133,6 +215,7 @@ function showCode(giver) {
     try {
       const payload = JSON.parse(await decryptText(code, giver.name, PAYLOADS[giver.id]));
       if (!payload?.kid || !payload?.parents) throw new Error("onvolledig");
+      logLook(giver.name);
       showReveal(giver, payload);
     } catch {
       error.textContent = "Die code klopt niet. Kijk je code nog eens na. Als je deze pagina eerder al open had, vernieuw die eerst (op een telefoon: sluit het tabblad en open de link opnieuw) en probeer het dan nog eens.";
