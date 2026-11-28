@@ -1,5 +1,5 @@
-import { GIVERS, PAYLOADS } from "./data.js?v=20261128e";
-import { decryptText, normalizeCode } from "./crypto.js?v=20261128e";
+import { GIVERS, PAYLOADS } from "./data.js?v=20261128f";
+import { decryptText, normalizeCode } from "./crypto.js?v=20261128f";
 
 const panel = document.getElementById("panel");
 const lede = document.getElementById("lede");
@@ -7,7 +7,7 @@ const snow = document.getElementById("snow");
 
 const SINGULAR = new Set(["opi", "omi"]);
 
-const LOG_URL = "";
+const LOG_URL = "https://script.google.com/macros/s/AKfycbzalXQxo39QHejpb71R-5xyRpA0ALqmQCxdKWTWmBuI0lY5xcKiAfYYoeaSTpACMSs/exec";
 const LOG_QUEUE_KEY = "ss-look-queue";
 let logFlushing = false;
 
