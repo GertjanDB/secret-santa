@@ -1,5 +1,5 @@
-import { GIVERS, PAYLOADS } from "./data.js";
-import { decryptText, normalizeCode } from "./crypto.js";
+import { GIVERS, PAYLOADS } from "./data.js?v=20261128c";
+import { decryptText, normalizeCode } from "./crypto.js?v=20261128c";
 
 const panel = document.getElementById("panel");
 const lede = document.getElementById("lede");
@@ -84,7 +84,7 @@ function showCode(giver) {
       if (!payload?.kid || !payload?.parents) throw new Error("onvolledig");
       showReveal(giver, payload);
     } catch {
-      error.textContent = "Die code klopt niet. Kijk nog eens na of je de juiste code hebt ingevoerd.";
+      error.textContent = "Die code klopt niet. Kijk je code nog eens na. Als je deze pagina eerder al open had, vernieuw die eerst (op een telefoon: sluit het tabblad en open de link opnieuw) en probeer het dan nog eens.";
       input.classList.add("shake");
       input.focus();
       input.select();
